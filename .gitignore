@@ -1,0 +1,25 @@
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+
+# Environment variables
+.env
+
+# Temporary files
+*.tmp
+*.temp
+
+# Local test files
+resume.pdf
+job_description.txt
