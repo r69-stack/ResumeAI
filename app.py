@@ -1,6 +1,5 @@
 import os
 import tempfile
-from datetime import datetime
 
 import streamlit as st
 
@@ -15,571 +14,78 @@ st.set_page_config(
     page_title="ResumeAI",
     page_icon="📄",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
 
 # ============================================================
-# HELPER FUNCTIONS
+# CUSTOM CSS
 # ============================================================
 
-def safe_percentage(value):
-    """Convert a score to a safe percentage between 0 and 100."""
-    try:
-        value = float(value)
-    except (TypeError, ValueError):
-        value = 0.0
-
-    return min(max(value, 0.0), 100.0)
-
-
-def create_analysis_report(
-    result,
-    resume_name,
-):
-    """Create a downloadable text report."""
-
-    score = result.get("score", {})
-
-    final_score = safe_percentage(
-        score.get("final_score", 0)
-    )
-
-    required_match = safe_percentage(
-        score.get("required_match", 0)
-    )
-
-    preferred_match = safe_percentage(
-        score.get("preferred_match", 0)
-    )
-
-    general_match = safe_percentage(
-        score.get("general_match", 0)
-    )
-
-    semantic_match = safe_percentage(
-        score.get("semantic_match", 0)
-    )
-
-    evidence = result.get(
-        "evidence_analysis",
-        {}
-    )
-
-    strong = evidence.get(
-        "strong",
-        []
-    )
-
-    mentioned = evidence.get(
-        "mentioned",
-        []
-    )
-
-    missing = evidence.get(
-        "missing",
-        []
-    )
-
-    weighted = result.get(
-        "weighted_skills",
-        {}
-    )
-
-    required_matched = weighted.get(
-        "required_matched",
-        []
-    )
-
-    required_missing = weighted.get(
-        "required_missing",
-        []
-    )
-
-    preferred_matched = weighted.get(
-        "preferred_matched",
-        []
-    )
-
-    preferred_missing = weighted.get(
-        "preferred_missing",
-        []
-    )
-
-    general_matched = weighted.get(
-        "general_matched",
-        []
-    )
-
-    general_missing = weighted.get(
-        "general_missing",
-        []
-    )
-
-    recommendations = result.get(
-        "recommendations",
-        {}
-    )
-
-    overall_recommendations = recommendations.get(
-        "overall",
-        []
-    )
-
-    improve_recommendations = recommendations.get(
-        "improve",
-        []
-    )
-
-    missing_recommendations = recommendations.get(
-        "missing",
-        []
-    )
-
-    report_lines = []
-
-    report_lines.append(
-        "=" * 70
-    )
-
-    report_lines.append(
-        "RESUMEAI - AI RESUME ANALYSIS REPORT"
-    )
-
-    report_lines.append(
-        "=" * 70
-    )
-
-    report_lines.append("")
-
-    report_lines.append(
-        f"Resume: {resume_name}"
-    )
-
-    report_lines.append(
-        "Generated: "
-        + datetime.now().strftime(
-            "%d %B %Y, %I:%M %p"
-        )
-    )
-
-    report_lines.append("")
-
-    # ========================================================
-    # OVERALL SCORE
-    # ========================================================
-
-    report_lines.append(
-        "1. OVERALL MATCH"
-    )
-
-    report_lines.append(
-        "-" * 70
-    )
-
-    report_lines.append(
-        f"Overall Match: {final_score:.2f}%"
-    )
-
-    report_lines.append(
-        f"Required Skills: {required_match:.2f}%"
-    )
-
-    report_lines.append(
-        f"Preferred Skills: {preferred_match:.2f}%"
-    )
-
-    report_lines.append(
-        f"General Skills: {general_match:.2f}%"
-    )
-
-    report_lines.append(
-        f"Semantic Match: {semantic_match:.2f}%"
-    )
-
-    report_lines.append("")
-
-    if final_score >= 80:
-
-        report_lines.append(
-            "Assessment: STRONG MATCH"
-        )
-
-    elif final_score >= 60:
-
-        report_lines.append(
-            "Assessment: MODERATE MATCH"
-        )
-
-    else:
-
-        report_lines.append(
-            "Assessment: LOW MATCH"
-        )
-
-    report_lines.append("")
-
-    # ========================================================
-    # REQUIRED SKILLS
-    # ========================================================
-
-    report_lines.append(
-        "2. REQUIRED SKILLS"
-    )
-
-    report_lines.append(
-        "-" * 70
-    )
-
-    report_lines.append(
-        "Matched Required Skills:"
-    )
-
-    if required_matched:
-
-        for skill in required_matched:
-
-            report_lines.append(
-                f"  [MATCHED] {skill}"
-            )
-
-    else:
-
-        report_lines.append(
-            "  None detected."
-        )
-
-    report_lines.append("")
-
-    report_lines.append(
-        "Missing Required Skills:"
-    )
-
-    if required_missing:
-
-        for skill in required_missing:
-
-            report_lines.append(
-                f"  [MISSING] {skill}"
-            )
-
-    else:
-
-        report_lines.append(
-            "  None."
-        )
-
-    report_lines.append("")
-
-    # ========================================================
-    # PREFERRED SKILLS
-    # ========================================================
-
-    report_lines.append(
-        "3. PREFERRED SKILLS"
-    )
-
-    report_lines.append(
-        "-" * 70
-    )
-
-    report_lines.append(
-        "Matched Preferred Skills:"
-    )
-
-    if preferred_matched:
-
-        for skill in preferred_matched:
-
-            report_lines.append(
-                f"  [MATCHED] {skill}"
-            )
-
-    else:
-
-        report_lines.append(
-            "  None detected."
-        )
-
-    report_lines.append("")
-
-    report_lines.append(
-        "Missing Preferred Skills:"
-    )
-
-    if preferred_missing:
-
-        for skill in preferred_missing:
-
-            report_lines.append(
-                f"  [MISSING] {skill}"
-            )
-
-    else:
-
-        report_lines.append(
-            "  None."
-        )
-
-    report_lines.append("")
-
-    # ========================================================
-    # GENERAL SKILLS
-    # ========================================================
-
-    report_lines.append(
-        "4. GENERAL JOB SKILLS"
-    )
-
-    report_lines.append(
-        "-" * 70
-    )
-
-    report_lines.append(
-        "Matched Skills:"
-    )
-
-    if general_matched:
-
-        for skill in general_matched:
-
-            report_lines.append(
-                f"  [MATCHED] {skill}"
-            )
-
-    else:
-
-        report_lines.append(
-            "  None."
-        )
-
-    report_lines.append("")
-
-    report_lines.append(
-        "Missing Skills:"
-    )
-
-    if general_missing:
-
-        for skill in general_missing:
-
-            report_lines.append(
-                f"  [MISSING] {skill}"
-            )
-
-    else:
-
-        report_lines.append(
-            "  None."
-        )
-
-    report_lines.append("")
-
-    # ========================================================
-    # EVIDENCE
-    # ========================================================
-
-    report_lines.append(
-        "5. RESUME EVIDENCE"
-    )
-
-    report_lines.append(
-        "-" * 70
-    )
-
-    report_lines.append(
-        f"Strong Evidence: {len(strong)}"
-    )
-
-    report_lines.append(
-        f"Mentioned Skills: {len(mentioned)}"
-    )
-
-    report_lines.append(
-        f"Missing Evidence: {len(missing)}"
-    )
-
-    report_lines.append("")
-
-    if strong:
-
-        report_lines.append(
-            "STRONG EVIDENCE:"
-        )
-
-        for item in strong:
-
-            skill = item.get(
-                "skill",
-                "Unknown"
-            )
-
-            report_lines.append(
-                f"\n  {skill}"
-            )
-
-            evidence_lines = item.get(
-                "evidence",
-                []
-            )
-
-            for evidence_line in evidence_lines:
-
-                report_lines.append(
-                    f"    - {evidence_line}"
-                )
-
-    report_lines.append("")
-
-    if mentioned:
-
-        report_lines.append(
-            "MENTIONED SKILLS:"
-        )
-
-        for item in mentioned:
-
-            skill = item.get(
-                "skill",
-                "Unknown"
-            )
-
-            report_lines.append(
-                f"\n  {skill}"
-            )
-
-            evidence_lines = item.get(
-                "evidence",
-                []
-            )
-
-            for evidence_line in evidence_lines:
-
-                report_lines.append(
-                    f"    - {evidence_line}"
-                )
-
-    report_lines.append("")
-
-    if missing:
-
-        report_lines.append(
-            "MISSING EVIDENCE:"
-        )
-
-        for item in missing:
-
-            skill = item.get(
-                "skill",
-                "Unknown"
-            )
-
-            report_lines.append(
-                f"  - {skill}"
-            )
-
-    report_lines.append("")
-
-    # ========================================================
-    # RECOMMENDATIONS
-    # ========================================================
-
-    report_lines.append(
-        "6. RECOMMENDATIONS"
-    )
-
-    report_lines.append(
-        "-" * 70
-    )
-
-    if overall_recommendations:
-
-        report_lines.append(
-            "OVERALL:"
-        )
-
-        for recommendation in overall_recommendations:
-
-            report_lines.append(
-                f"  - {recommendation}"
-            )
-
-        report_lines.append("")
-
-    if improve_recommendations:
-
-        report_lines.append(
-            "SKILLS TO STRENGTHEN:"
-        )
-
-        for item in improve_recommendations:
-
-            skill = item.get(
-                "skill",
-                "Unknown"
-            )
-
-            action = item.get(
-                "action",
-                ""
-            )
-
-            report_lines.append(
-                f"  - {skill}: {action}"
-            )
-
-        report_lines.append("")
-
-    if missing_recommendations:
-
-        report_lines.append(
-            "MISSING SKILLS:"
-        )
-
-        for item in missing_recommendations:
-
-            skill = item.get(
-                "skill",
-                "Unknown"
-            )
-
-            action = item.get(
-                "action",
-                ""
-            )
-
-            report_lines.append(
-                f"  - {skill}: {action}"
-            )
-
-    report_lines.append("")
-
-    report_lines.append(
-        "=" * 70
-    )
-
-    report_lines.append(
-        "Generated by ResumeAI"
-    )
-
-    report_lines.append(
-        "=" * 70
-    )
-
-    return "\n".join(
-        report_lines
-    )
+st.markdown(
+    """
+    <style>
+
+    .main-title {
+        text-align: center;
+        font-size: 42px;
+        font-weight: 700;
+        margin-bottom: 0;
+    }
+
+    .subtitle {
+        text-align: center;
+        color: #777;
+        font-size: 18px;
+        margin-bottom: 25px;
+    }
+
+    .score-card {
+        padding: 20px;
+        border-radius: 12px;
+        text-align: center;
+        border: 1px solid #ddd;
+        margin-bottom: 10px;
+    }
+
+    .score-number {
+        font-size: 30px;
+        font-weight: 700;
+    }
+
+    .footer {
+        text-align: center;
+        color: #777;
+        font-size: 13px;
+        padding: 25px 0 10px 0;
+    }
+
+    .skill-success {
+        padding: 5px 0;
+    }
+
+    .skill-missing {
+        padding: 5px 0;
+    }
+
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 # ============================================================
 # HEADER
 # ============================================================
 
-st.title(
-    "📄 ResumeAI"
+st.markdown(
+    '<div class="main-title">📄 ResumeAI</div>',
+    unsafe_allow_html=True,
 )
 
-st.subheader(
-    "AI Resume Analyzer & Job Matcher"
+st.markdown(
+    '<div class="subtitle">AI Resume Analyzer & Job Matcher</div>',
+    unsafe_allow_html=True,
 )
 
 st.write(
@@ -594,9 +100,7 @@ st.write(
 
 with st.sidebar:
 
-    st.header(
-        "⚙️ ResumeAI"
-    )
+    st.header("⚙️ ResumeAI")
 
     st.write(
         "Analyze your resume against a specific "
@@ -611,6 +115,18 @@ with st.sidebar:
         "provides actionable recommendations."
     )
 
+    st.divider()
+
+    st.markdown(
+        """
+        <div style="text-align:center; color:#777; font-size:13px;">
+            Designed & Developed by<br>
+            <b>Rohit Prasad</b>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
 
 # ============================================================
 # INPUT SECTION
@@ -621,9 +137,7 @@ col1, col2 = st.columns(2)
 
 with col1:
 
-    st.subheader(
-        "📄 Upload Resume"
-    )
+    st.subheader("📄 Upload Resume")
 
     uploaded_resume = st.file_uploader(
         "Upload your resume",
@@ -634,9 +148,7 @@ with col1:
 
 with col2:
 
-    st.subheader(
-        "💼 Job Description"
-    )
+    st.subheader("💼 Job Description")
 
     job_description = st.text_area(
         "Paste the job description here",
@@ -644,6 +156,7 @@ with col2:
         placeholder=(
             "Paste the complete job description here..."
         ),
+        key="job_description_input",
     )
 
 
@@ -679,54 +192,61 @@ if analyze_button:
     if not job_description.strip():
 
         st.error(
-            "Please enter a job description."
+            "Please paste a job description."
         )
 
         st.stop()
+
+
+    # ========================================================
+    # TEMPORARY RESUME FILE
+    # ========================================================
 
     temp_resume_path = None
     temp_job_path = None
 
     try:
 
-        # ====================================================
-        # SAVE RESUME TEMPORARILY
-        # ====================================================
+        # ----------------------------------------------------
+        # Save uploaded resume temporarily
+        # ----------------------------------------------------
 
         with tempfile.NamedTemporaryFile(
             delete=False,
             suffix=".pdf",
-        ) as resume_file:
+        ) as temp_resume:
 
-            resume_file.write(
+            temp_resume.write(
                 uploaded_resume.getbuffer()
             )
 
-            temp_resume_path = resume_file.name
+            temp_resume_path = temp_resume.name
 
-        # ====================================================
-        # SAVE JOB DESCRIPTION TEMPORARILY
-        # ====================================================
+
+        # ----------------------------------------------------
+        # Save job description temporarily
+        # ----------------------------------------------------
 
         with tempfile.NamedTemporaryFile(
             delete=False,
             suffix=".txt",
             mode="w",
             encoding="utf-8",
-        ) as job_file:
+        ) as temp_job:
 
-            job_file.write(
+            temp_job.write(
                 job_description
             )
 
-            temp_job_path = job_file.name
+            temp_job_path = temp_job.name
+
 
         # ====================================================
-        # ANALYZE
+        # RUN ANALYSIS
         # ====================================================
 
         with st.spinner(
-            "🔎 Analyzing resume..."
+            "🔍 Analyzing your resume..."
         ):
 
             result = analyze_resume_against_job(
@@ -734,840 +254,564 @@ if analyze_button:
                 temp_job_path,
             )
 
+
+        # ====================================================
+        # SUCCESS MESSAGE
+        # ====================================================
+
         st.success(
             "Resume analysis completed successfully!"
         )
 
+
         # ====================================================
-        # SCORE
+        # SCORE SECTION
         # ====================================================
+
+        st.markdown("## 🎯 Job Match Score")
 
         score = result.get(
             "score",
-            {}
+            {},
         )
 
-        final_score = safe_percentage(
-            score.get(
-                "final_score",
-                0
-            )
+        final_score = score.get(
+            "final_score",
+            0,
         )
 
-        required_match = safe_percentage(
-            score.get(
-                "required_match",
-                0
-            )
+        required_match = score.get(
+            "required_match",
+            0,
         )
 
-        preferred_match = safe_percentage(
-            score.get(
-                "preferred_match",
-                0
-            )
+        preferred_match = score.get(
+            "preferred_match",
+            0,
         )
 
-        general_match = safe_percentage(
-            score.get(
-                "general_match",
-                0
-            )
+        semantic_match = score.get(
+            "semantic_match",
+            0,
         )
 
-        semantic_match = safe_percentage(
-            score.get(
-                "semantic_match",
-                0
-            )
+
+        # ----------------------------------------------------
+        # Score Cards
+        # ----------------------------------------------------
+
+        score_col1, score_col2, score_col3, score_col4 = st.columns(
+            4
         )
 
-        # ====================================================
-        # EVIDENCE
-        # ====================================================
 
-        evidence = result.get(
-            "evidence_analysis",
-            {}
-        )
+        with score_col1:
 
-        strong = evidence.get(
-            "strong",
-            []
-        )
-
-        mentioned = evidence.get(
-            "mentioned",
-            []
-        )
-
-        missing = evidence.get(
-            "missing",
-            []
-        )
-
-        # ====================================================
-        # WEIGHTED SKILLS
-        # ====================================================
-
-        weighted = result.get(
-            "weighted_skills",
-            {}
-        )
-
-        required_matched = weighted.get(
-            "required_matched",
-            []
-        )
-
-        required_missing = weighted.get(
-            "required_missing",
-            []
-        )
-
-        preferred_matched = weighted.get(
-            "preferred_matched",
-            []
-        )
-
-        preferred_missing = weighted.get(
-            "preferred_missing",
-            []
-        )
-
-        general_matched = weighted.get(
-            "general_matched",
-            []
-        )
-
-        general_missing = weighted.get(
-            "general_missing",
-            []
-        )
-
-        # ====================================================
-        # DASHBOARD
-        # ====================================================
-
-        st.divider()
-
-        st.header(
-            "🎯 Job Match Score"
-        )
-
-        st.metric(
-            "Overall Match",
-            f"{final_score:.2f}%"
-        )
-
-        st.progress(
-            final_score / 100
-        )
-
-        if final_score >= 80:
-
-            st.success(
-                "🟢 Strong Match"
+            st.metric(
+                "Overall Match",
+                f"{final_score:.2f}%",
             )
 
-        elif final_score >= 60:
 
-            st.warning(
-                "🟡 Moderate Match"
-            )
-
-        else:
-
-            st.error(
-                "🔴 Low Match"
-            )
-
-        # ====================================================
-        # SCORE BREAKDOWN
-        # ====================================================
-
-        st.subheader(
-            "📊 Score Breakdown"
-        )
-
-        col1, col2, col3, col4 = st.columns(4)
-
-        with col1:
+        with score_col2:
 
             st.metric(
                 "Required Skills",
-                f"{required_match:.2f}%"
+                f"{required_match:.2f}%",
             )
 
-            st.progress(
-                required_match / 100
-            )
 
-        with col2:
+        with score_col3:
 
             st.metric(
-                "Preferred Skills",
-                f"{preferred_match:.2f}%"
+                "General / Preferred",
+                f"{preferred_match:.2f}%",
             )
 
-            st.progress(
-                preferred_match / 100
-            )
 
-        with col3:
-
-            st.metric(
-                "General Skills",
-                f"{general_match:.2f}%"
-            )
-
-            st.progress(
-                general_match / 100
-            )
-
-        with col4:
+        with score_col4:
 
             st.metric(
                 "Semantic Match",
-                f"{semantic_match:.2f}%"
+                f"{semantic_match:.2f}%",
             )
 
-            st.progress(
-                semantic_match / 100
-            )
-
-        # ====================================================
-        # EVIDENCE SUMMARY
-        # ====================================================
-
-        st.subheader(
-            "🔎 Resume Evidence Summary"
-        )
-
-        col1, col2, col3 = st.columns(3)
-
-        with col1:
-
-            st.metric(
-                "🟢 Strong Evidence",
-                len(strong)
-            )
-
-        with col2:
-
-            st.metric(
-                "🟡 Mentioned",
-                len(mentioned)
-            )
-
-        with col3:
-
-            st.metric(
-                "🔴 Missing",
-                len(missing)
-            )
 
         # ====================================================
         # REQUIRED SKILLS
         # ====================================================
 
-        st.divider()
+        st.markdown("## 📌 Required Skills")
 
-        st.header(
-            "📌 Required Skills"
-        )
+        required_col1, required_col2 = st.columns(2)
 
-        col1, col2 = st.columns(2)
 
-        with col1:
+        with required_col1:
 
-            st.subheader(
-                "✅ Matched Required Skills"
+            st.markdown(
+                "### ✅ Matched Required Skills"
             )
 
-            if required_matched:
+            matched_required = score.get(
+                "required_matched",
+                [],
+            )
 
-                for skill in required_matched:
+            if matched_required:
 
-                    st.success(
-                        f"✓ {skill.title()}"
+                for skill in matched_required:
+
+                    st.markdown(
+                        f"✓ **{skill.title()}**"
                     )
 
             else:
 
                 st.info(
-                    "No required skills matched."
+                    "No required skills were detected "
+                    "in the job description."
                 )
 
-        with col2:
 
-            st.subheader(
-                "⚠️ Missing Required Skills"
+        with required_col2:
+
+            st.markdown(
+                "### ⚠️ Missing Required Skills"
             )
 
-            if required_missing:
+            missing_required = score.get(
+                "required_missing",
+                [],
+            )
 
-                for skill in required_missing:
+            if missing_required:
 
-                    st.warning(
-                        f"✗ {skill.title()}"
+                for skill in missing_required:
+
+                    st.markdown(
+                        f"✗ **{skill.title()}**"
                     )
 
             else:
 
-                st.success(
-                    "No required skills missing."
+                st.info(
+                    "No required skills are missing."
                 )
+
 
         # ====================================================
         # PREFERRED SKILLS
         # ====================================================
 
-        st.divider()
+        st.markdown("## ⭐ Preferred Skills")
 
-        st.header(
-            "⭐ Preferred Skills"
-        )
+        preferred_col1, preferred_col2 = st.columns(2)
 
-        col1, col2 = st.columns(2)
 
-        with col1:
+        with preferred_col1:
 
-            st.subheader(
-                "✅ Matched Preferred Skills"
+            st.markdown(
+                "### ✅ Matched Preferred Skills"
             )
 
-            if preferred_matched:
+            matched_preferred = score.get(
+                "preferred_matched",
+                [],
+            )
 
-                for skill in preferred_matched:
+            if matched_preferred:
 
-                    st.success(
-                        f"✓ {skill.title()}"
+                for skill in matched_preferred:
+
+                    st.markdown(
+                        f"✓ **{skill.title()}**"
                     )
 
             else:
 
                 st.info(
-                    "No preferred skills matched."
+                    "No preferred skills were detected "
+                    "in the job description."
                 )
 
-        with col2:
 
-            st.subheader(
-                "⚠️ Missing Preferred Skills"
+        with preferred_col2:
+
+            st.markdown(
+                "### 💡 Missing Preferred Skills"
             )
 
-            if preferred_missing:
-
-                for skill in preferred_missing:
-
-                    st.warning(
-                        f"✗ {skill.title()}"
-                    )
-
-            else:
-
-                st.success(
-                    "No preferred skills missing."
-                )
-
-        # ====================================================
-        # GENERAL SKILLS
-        # ====================================================
-
-        st.divider()
-
-        st.header(
-            "🔍 General Job Skills"
-        )
-
-        col1, col2 = st.columns(2)
-
-        with col1:
-
-            st.subheader(
-                "✅ Matched Skills"
+            missing_preferred = score.get(
+                "preferred_missing",
+                [],
             )
 
-            if general_matched:
+            if missing_preferred:
 
-                for skill in general_matched:
+                for skill in missing_preferred:
 
-                    st.success(
-                        f"✓ {skill.title()}"
+                    st.markdown(
+                        f"✗ **{skill.title()}**"
                     )
 
             else:
 
                 st.info(
-                    "No general skills matched."
+                    "No preferred skills are missing."
                 )
 
-        with col2:
 
-            st.subheader(
-                "❌ Missing Skills"
+        # ====================================================
+        # GENERAL JOB SKILLS
+        # ====================================================
+
+        general_job_skills = result.get(
+            "general_job_skills",
+            {},
+        )
+
+        if general_job_skills:
+
+            st.markdown(
+                "## 🔍 General Job Skills"
             )
 
-            if general_missing:
+            general_col1, general_col2 = st.columns(2)
 
-                for skill in general_missing:
 
-                    st.error(
-                        f"✗ {skill.title()}"
+            with general_col1:
+
+                st.markdown(
+                    "### ✅ Matched Skills"
+                )
+
+                general_matched = (
+                    general_job_skills.get(
+                        "matched",
+                        [],
+                    )
+                )
+
+                if general_matched:
+
+                    for skill in general_matched:
+
+                        st.markdown(
+                            f"✓ **{skill}**"
+                        )
+
+                else:
+
+                    st.info(
+                        "No general skills matched."
                     )
 
-            else:
 
-                st.success(
-                    "No general skills missing."
+            with general_col2:
+
+                st.markdown(
+                    "### ❌ Missing Skills"
                 )
+
+                general_missing = (
+                    general_job_skills.get(
+                        "missing",
+                        [],
+                    )
+                )
+
+                if general_missing:
+
+                    for skill in general_missing:
+
+                        st.markdown(
+                            f"✗ **{skill}**"
+                        )
+
+                else:
+
+                    st.info(
+                        "No general skills missing."
+                    )
+
 
         # ====================================================
         # EVIDENCE ANALYSIS
         # ====================================================
 
-        st.divider()
-
-        st.header(
-            "🔎 Resume Evidence Analysis"
+        evidence_analysis = result.get(
+            "evidence_analysis",
+            {},
         )
 
-        # ----------------------------------------------------
-        # STRONG
-        # ----------------------------------------------------
+        if evidence_analysis:
 
-        st.subheader(
-            "🟢 Strong Evidence"
-        )
+            st.markdown(
+                "## 🧾 Resume Evidence Analysis"
+            )
 
-        if strong:
 
-            for item in strong:
+            explicit = evidence_analysis.get(
+                "explicit",
+                [],
+            )
 
-                skill = item.get(
-                    "skill",
-                    "Unknown"
+            partial = evidence_analysis.get(
+                "partial",
+                [],
+            )
+
+            missing = evidence_analysis.get(
+                "missing",
+                [],
+            )
+
+
+            if explicit:
+
+                st.markdown(
+                    "### 💪 Strong Evidence"
                 )
 
-                evidence_lines = item.get(
-                    "evidence",
-                    []
-                )
+                for item in explicit:
 
-                with st.expander(
-                    f"🟢 {skill.title()}"
-                ):
-
-                    st.success(
-                        "Strong practical evidence "
-                        "was detected."
+                    skill = item.get(
+                        "skill",
+                        "Unknown",
                     )
 
-                    for line in evidence_lines:
-
-                        st.markdown(
-                            f"📌 {line}"
-                        )
-
-        else:
-
-            st.info(
-                "No strong evidence detected."
-            )
-
-        # ----------------------------------------------------
-        # MENTIONED
-        # ----------------------------------------------------
-
-        st.subheader(
-            "🟡 Mentioned Skills"
-        )
-
-        if mentioned:
-
-            for item in mentioned:
-
-                skill = item.get(
-                    "skill",
-                    "Unknown"
-                )
-
-                evidence_lines = item.get(
-                    "evidence",
-                    []
-                )
-
-                with st.expander(
-                    f"🟡 {skill.title()}"
-                ):
-
-                    st.warning(
-                        "The skill is mentioned, "
-                        "but stronger practical evidence "
-                        "could improve the resume."
+                    evidence = item.get(
+                        "evidence",
+                        [],
                     )
 
-                    for line in evidence_lines:
-
-                        st.markdown(
-                            f"📌 {line}"
-                        )
-
-        else:
-
-            st.info(
-                "No merely-mentioned skills detected."
-            )
-
-        # ----------------------------------------------------
-        # MISSING
-        # ----------------------------------------------------
-
-        st.subheader(
-            "🔴 Missing Evidence"
-        )
-
-        if missing:
-
-            for item in missing:
-
-                skill = item.get(
-                    "skill",
-                    "Unknown"
-                )
-
-                st.error(
-                    f"❌ {skill.title()} — "
-                    "No evidence found in resume."
-                )
-
-        else:
-
-            st.success(
-                "No missing evidence detected."
-            )
-
-        # ====================================================
-        # RECOMMENDATIONS
-        # ====================================================
-
-        st.divider()
-
-        st.header(
-            "💡 How to Improve Your Resume"
-        )
-
-        recommendations = result.get(
-            "recommendations",
-            {}
-        )
-
-        overall_recommendations = recommendations.get(
-            "overall",
-            []
-        )
-
-        improve_recommendations = recommendations.get(
-            "improve",
-            []
-        )
-
-        missing_recommendations = recommendations.get(
-            "missing",
-            []
-        )
-
-        if overall_recommendations:
-
-            st.subheader(
-                "🎯 Overall Recommendations"
-            )
-
-            for recommendation in overall_recommendations:
-
-                st.info(
-                    recommendation
-                )
-
-        if improve_recommendations:
-
-            st.subheader(
-                "🟡 Skills to Strengthen"
-            )
-
-            for item in improve_recommendations:
-
-                skill = item.get(
-                    "skill",
-                    "Unknown"
-                )
-
-                action = item.get(
-                    "action",
-                    ""
-                )
-
-                with st.expander(
-                    f"🟡 {skill.title()}"
-                ):
-
-                    st.write(
-                        action
+                    st.markdown(
+                        f"**{skill}** — Strong evidence"
                     )
 
-        if missing_recommendations:
+                    if evidence:
 
-            st.subheader(
-                "🔴 Missing Skills"
-            )
+                        with st.expander(
+                            f"View evidence for {skill}"
+                        ):
 
-            for item in missing_recommendations:
+                            for line in evidence:
 
-                skill = item.get(
-                    "skill",
-                    "Unknown"
+                                st.write(
+                                    f"• {line}"
+                                )
+
+
+            if partial:
+
+                st.markdown(
+                    "### 🟡 Partial / Mentioned Evidence"
                 )
 
-                action = item.get(
-                    "action",
-                    ""
+                for item in partial:
+
+                    skill = item.get(
+                        "skill",
+                        "Unknown",
+                    )
+
+                    st.markdown(
+                        f"**{skill}** — Partial evidence"
+                    )
+
+
+            if missing:
+
+                st.markdown(
+                    "### ❌ Missing Skills"
                 )
 
-                with st.expander(
-                    f"🔴 {skill.title()}"
-                ):
+                for item in missing:
 
-                    st.write(
-                        action
+                    skill = item.get(
+                        "skill",
+                        "Unknown",
                     )
 
-                    st.caption(
-                        "Only add this skill if you "
-                        "genuinely have experience with it."
+                    st.markdown(
+                        f"**{skill}** — Not found in resume"
                     )
+
 
         # ====================================================
         # RESUME SKILLS
         # ====================================================
 
-        st.divider()
-
-        st.header(
-            "🧠 Skills Detected in Your Resume"
-        )
-
         resume_skills = result.get(
             "resume_skills",
-            {}
+            {},
         )
 
         if resume_skills:
 
+            st.markdown(
+                "## 🧠 Skills Detected in Your Resume"
+            )
+
             for category, skills in resume_skills.items():
 
-                if not skills:
-                    continue
+                if skills:
 
-                category_name = (
-                    category
-                    .replace("_", " ")
-                    .title()
+                    st.markdown(
+                        f"**{category.title()}**"
+                    )
+
+                    st.write(
+                        ", ".join(skills)
+                    )
+
+
+        # ====================================================
+        # JOB DESCRIPTION SKILLS
+        # ====================================================
+
+        job_skills = result.get(
+            "job_skills",
+            {},
+        )
+
+        if job_skills:
+
+            st.markdown(
+                "## 💼 Skills Detected in Job Description"
+            )
+
+            for category, skills in job_skills.items():
+
+                if skills:
+
+                    st.markdown(
+                        f"**{category.title()}**"
+                    )
+
+                    st.write(
+                        ", ".join(skills)
+                    )
+
+
+        # ====================================================
+        # RECOMMENDATIONS
+        # ====================================================
+
+        recommendations = result.get(
+            "recommendations",
+            {},
+        )
+
+        if recommendations:
+
+            st.markdown(
+                "## 💡 Recommendations"
+            )
+
+
+            overall = recommendations.get(
+                "overall",
+                [],
+            )
+
+            if overall:
+
+                st.markdown(
+                    "### 🎯 Overall Advice"
                 )
 
-                st.subheader(
-                    category_name
+                for item in overall:
+
+                    st.write(
+                        f"• {item}"
+                    )
+
+
+            improve = recommendations.get(
+                "improve",
+                [],
+            )
+
+            if improve:
+
+                st.markdown(
+                    "### 📈 Skills to Strengthen"
                 )
 
-                st.write(
-                    ", ".join(skills)
+                for item in improve:
+
+                    skill = item.get(
+                        "skill",
+                        "Unknown",
+                    )
+
+                    action = item.get(
+                        "action",
+                        "",
+                    )
+
+                    st.markdown(
+                        f"**{skill}**"
+                    )
+
+                    st.write(
+                        action
+                    )
+
+
+            missing_recommendations = (
+                recommendations.get(
+                    "missing",
+                    [],
+                )
+            )
+
+            if missing_recommendations:
+
+                st.markdown(
+                    "### 🚀 Skills to Consider Learning"
                 )
 
-        else:
+                for item in missing_recommendations:
 
-            st.info(
-                "No resume skills detected."
-            )
+                    skill = item.get(
+                        "skill",
+                        "Unknown",
+                    )
 
-        # ====================================================
-        # JOB SKILLS
-        # ====================================================
+                    action = item.get(
+                        "action",
+                        "",
+                    )
 
-        st.divider()
+                    st.markdown(
+                        f"**{skill}**"
+                    )
 
-        st.header(
-            "💼 Skills Detected in Job Description"
-        )
+                    st.write(
+                        action
+                    )
 
-        job_analysis = result.get(
-            "job_analysis",
-            {}
-        )
-
-        required_skills = job_analysis.get(
-            "required",
-            []
-        )
-
-        preferred_skills = job_analysis.get(
-            "preferred",
-            []
-        )
-
-        general_skills = job_analysis.get(
-            "general",
-            []
-        )
-
-        if required_skills:
-
-            st.subheader(
-                "🔴 Required"
-            )
-
-            st.write(
-                ", ".join(required_skills)
-            )
-
-        if preferred_skills:
-
-            st.subheader(
-                "⭐ Preferred"
-            )
-
-            st.write(
-                ", ".join(preferred_skills)
-            )
-
-        if general_skills:
-
-            st.subheader(
-                "🔍 General"
-            )
-
-            st.write(
-                ", ".join(general_skills)
-            )
 
         # ====================================================
-        # SEMANTIC MATCH
+        # FOOTER
         # ====================================================
 
-        st.divider()
-
-        st.header(
-            "🧠 Semantic Resume–Job Similarity"
+        st.markdown(
+            "---"
         )
 
-        st.progress(
-            semantic_match / 100
+        st.markdown(
+            """
+            <div class="footer">
+                Designed & Developed by <b>Rohit Prasad</b><br>
+                AI/ML Engineer • ResumeAI
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
 
-        st.write(
-            f"Semantic similarity: "
-            f"**{semantic_match:.2f}%**"
-        )
-
-        st.caption(
-            "Semantic matching evaluates the contextual "
-            "similarity between the resume and job "
-            "description rather than relying only on "
-            "exact keywords."
-        )
-
-        # ====================================================
-        # APPLICATION ASSESSMENT
-        # ====================================================
-
-        st.divider()
-
-        st.header(
-            "📊 Application Assessment"
-        )
-
-        if final_score >= 80:
-
-            st.success(
-                "🟢 Strong Match — Your resume aligns "
-                "well with this role."
-            )
-
-        elif final_score >= 60:
-
-            st.warning(
-                "🟡 Moderate Match — Your resume has "
-                "reasonable alignment, but some areas "
-                "could be improved."
-            )
-
-        else:
-
-            st.error(
-                "🔴 Low Match — There are significant "
-                "gaps between your resume and this role."
-            )
-
-        # ====================================================
-        # DOWNLOADABLE REPORT
-        # ====================================================
-
-        st.divider()
-
-        st.header(
-            "📥 Download Analysis Report"
-        )
-
-        report = create_analysis_report(
-            result,
-            uploaded_resume.name,
-        )
-
-        st.download_button(
-            label="⬇️ Download ResumeAI Report",
-            data=report,
-            file_name="ResumeAI_Analysis_Report.txt",
-            mime="text/plain",
-            use_container_width=True,
-        )
-
-        st.caption(
-            "The report contains your match score, "
-            "skill analysis, evidence, missing skills, "
-            "and recommendations."
-        )
-
-        # ====================================================
-        # RAW DATA
-        # ====================================================
-
-        with st.expander(
-            "🔧 View Analysis Data"
-        ):
-
-            st.json(
-                {
-                    "score": result.get(
-                        "score",
-                        {}
-                    ),
-                    "job_analysis": result.get(
-                        "job_analysis",
-                        {}
-                    ),
-                    "weighted_skills": result.get(
-                        "weighted_skills",
-                        {}
-                    ),
-                    "evidence_analysis": result.get(
-                        "evidence_analysis",
-                        {}
-                    ),
-                    "recommendations": result.get(
-                        "recommendations",
-                        {}
-                    ),
-                }
-            )
 
     # ========================================================
     # ERROR HANDLING
@@ -1576,39 +820,53 @@ if analyze_button:
     except Exception as error:
 
         st.error(
-            "❌ Analysis failed."
+            "Analysis failed. Please check your resume "
+            "and job description and try again."
         )
 
-        st.exception(
-            error
-        )
+        st.exception(error)
+
 
     # ========================================================
-    # CLEANUP
+    # CLEANUP TEMPORARY FILES
     # ========================================================
 
     finally:
 
-        if temp_resume_path:
+        if temp_resume_path and os.path.exists(
+            temp_resume_path
+        ):
 
-            try:
+            os.remove(
+                temp_resume_path
+            )
 
-                os.remove(
-                    temp_resume_path
-                )
 
-            except OSError:
+        if temp_job_path and os.path.exists(
+            temp_job_path
+        ):
 
-                pass
+            os.remove(
+                temp_job_path
+            )
 
-        if temp_job_path:
 
-            try:
+# ============================================================
+# DEFAULT FOOTER
+# ============================================================
 
-                os.remove(
-                    temp_job_path
-                )
+else:
 
-            except OSError:
+    st.markdown(
+        "---"
+    )
 
-                pass
+    st.markdown(
+        """
+        <div class="footer">
+            Designed & Developed by <b>Rohit Prasad</b><br>
+            AI/ML Engineer • ResumeAI
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
